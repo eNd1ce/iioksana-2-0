@@ -1,0 +1,5 @@
+-r requirements-core.txt
+-r requirements-db.txt
+-r requirements-rag.txt
+-r requirements-media.txt
+-r requirements-workers.txt

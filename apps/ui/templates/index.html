@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>iioksana</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="/static/style.css" rel="stylesheet">
+  <style>
+    .wrap{max-width:1280px;margin:0 auto;padding:10px 12px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(280px,1fr));gap:16px}
+    @media (max-width:1200px){.grid{grid-template-columns:repeat(2,minmax(280px,1fr))}}
+    @media (max-width:780px){.grid{grid-template-columns:1fr}}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px}
+    h3{margin:0 0 10px;font-size:18px}
+    label{display:block;margin:6px 0 4px}
+    input[type="text"],input[type="number"],input[type="password"],select{
+      width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px
+    }
+    .row{display:flex;gap:8px;align-items:center}
+    .muted{color:#6b7280}
+    .checkL{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .box{border:1px dashed #e5e7eb;padding:10px;border-radius:8px;margin:8px 0}
+    button{padding:7px 12px;border-radius:6px;border:0;background:#3b82f6;color:#fff;cursor:pointer}
+    button.secondary{background:#10b981}
+    button.red{background:#ef4444}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .btn-state{margin-left:8px;font-size:12px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <div><b>iioksana</b></div>
+    <div class="muted">Бот: <span id="bot_state">OFF</span> · Воркер: <span id="worker_state">OFF</span></div>
+  </div>
+
+  <section class="grid">
+
+    <!-- Telegram -->
+    <div class="card">
+      <h3>Telegram</h3>
+      <label>API_ID</label><input id="tg_api_id" type="number" value="{{ env.get('API_ID','') }}" placeholder="123456">
+      <label>API_HASH</label><input id="tg_api_hash" type="text" value="{{ env.get('API_HASH','') }}" placeholder="xxxxxxxx">
+      <label>BOT_TOKEN (если бот)</label><input id="tg_bot_token" type="text" value="{{ env.get('BOT_TOKEN','') }}" placeholder="12345:AA...">
+      <label>PHONE (если user-клиент)</label><input id="tg_phone" type="text" value="{{ env.get('PHONE','') }}" placeholder="+380...">
+      <label>Session name</label><input id="tg_session_name" type="text" value="{{ env.get('SESSION_NAME','iioksana') }}">
+      <div class="row" style="margin-top:8px">
+        <button id="save_tg" onclick="saveTelegram()">Сохранить</button><span id="save_tg_state" class="btn-state"></span>
+      </div>
+
+      <hr style="margin:12px 0">
+      <div class="row">
+        <input id="ss_api_id" type="number" value="{{ env.get('API_ID','') }}" placeholder="API_ID">
+        <input id="ss_api_hash" type="text" value="{{ env.get('API_HASH','') }}" placeholder="API_HASH">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input id="ss_phone" type="text" value="{{ env.get('PHONE','') }}" placeholder="+380...">
+        <button id="ss_send" onclick="sendCode()">Отправить код</button><span id="ss_send_state" class="btn-state"></span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input id="ss_code" type="text" placeholder="Код из Telegram">
+        <input id="ss_2fa" type="password" placeholder="2FA пароль (если есть)">
+        <button id="ss_confirm" onclick="confirmCode()">Подтвердить</button><span id="ss_confirm_state" class="btn-state"></span>
+      </div>
+      <div class="muted" style="margin-top:6px">StringSession будет сохранён в <code>.env</code>.</div>
+    </div>
+
+    <!-- Хранилища -->
+    <div class="card">
+      <h3>Хранилища</h3>
+      <label>DATABASE_URL</label>
+      <input id="db_url" type="text" value="{{ env.get('DATABASE_URL','') }}" placeholder="postgresql+psycopg2://user:pass@127.0.0.1:5432/db">
+      <label>QDRANT_URL</label>
+      <input id="qdrant_url" type="text" value="{{ env.get('QDRANT_URL','http://127.0.0.1:6333') }}">
+      <div class="checkL"><span>Использовать RAG</span><input id="use_rag" type="checkbox" {% if env.get('USE_RAG','0') in ('1','true','True') %}checked{% endif %}></div>
+      <div class="row" style="margin-top:8px">
+        <button id="save_store" onclick="saveStorage()">Сохранить</button><span id="save_store_state" class="btn-state"></span>
+      </div>
+      <div class="muted" style="margin-top:6px">Postgres: <b>{{ 'OK' if env.get('DB_OK')=='1' else 'FAIL' }}</b> · Qdrant: <b>{{ 'OK' if env.get('QDRANT_OK')=='1' else 'FAIL' }}</b></div>
+    </div>
+
+    <!-- Мультимедиа -->
+    <div class="card">
+      <h3>Мультимедиа</h3>
+      <div class="checkL"><span>Фото → OCR</span><input id="PHOTO_OCR" type="checkbox" {% if env.get('PHOTO_OCR','1') in ('1','true','True') %}checked{% endif %}></div>
+      <div class="checkL"><span>Фото → Caption</span><input id="PHOTO_CAPTION" type="checkbox" {% if env.get('PHOTO_CAPTION','1') in ('1','true','True') %}checked{% endif %}></div>
+      <div class="checkL"><span>GIF → Caption</span><input id="GIF_CAPTION" type="checkbox" {% if env.get('GIF_CAPTION','1') in ('1','true','True') %}checked{% endif %}></div>
+      <label style="margin-top:8px">VIDEO_KEYFRAMES</label>
+      <select id="VIDEO_KEYFRAMES">
+        <option value="scene" {% if env.get('VIDEO_KEYFRAMES','scene')=='scene' %}selected{% endif %}>scene</option>
+        <option value="fixed" {% if env.get('VIDEO_KEYFRAMES','scene')=='fixed' %}selected{% endif %}>fixed</option>
+      </select>
+      <label>VIDEO_FRAMES</label>
+      <input id="VIDEO_FRAMES" type="number" min="1" max="24" value="{{ env.get('VIDEO_FRAMES','6') }}">
+      <div class="checkL" style="margin-top:6px"><span>Видео → STT</span><input id="VIDEO_STT" type="checkbox" {% if env.get('VIDEO_STT','0') in ('1','true','True') %}checked{% endif %}></div>
+      <div class="row" style="margin-top:8px">
+        <button id="save_media" onclick="saveMedia()">Сохранить</button><span id="save_media_state" class="btn-state"></span>
+      </div>
+      <div class="muted" style="margin-top:6px">FFmpeg: <code>{{ env.get('FFMPEG_PATH','/usr/bin/ffmpeg') }}</code> · Tesseract: <code>{{ env.get('TESSERACT_BIN','tesseract') }}</code></div>
+    </div>
+
+    <!-- LLM -->
+    <div class="card">
+      <h3>LLM</h3>
+      <form id="llm_form" onsubmit="saveLLM(); return false;">
+        <div class="checkL"><span>OpenAI API</span><input type="radio" name="LLM_MODE" value="openai" {% if env.get('LLM_MODE','openai')=='openai' %}checked{% endif %}></div>
+        <div class="box" id="box_openai">
+          <label>OPENAI_API_KEY</label><input id="oa_key" value="{{ env.get('OPENAI_API_KEY','') }}" placeholder="sk-...">
+          <label>OPENAI_BASE_URL (опц.)</label><input id="oa_base" value="{{ env.get('OPENAI_BASE_URL','') }}" placeholder="https://api.openai.com">
+          <label>OPENAI_MODEL</label><input id="oa_model" value="{{ env.get('OPENAI_MODEL','gpt-4o-mini') }}">
+        </div>
+
+        <div class="checkL"><span>Local (llama.cpp, *.gguf)</span><input type="radio" name="LLM_MODE" value="llama_cpp" {% if env.get('LLM_MODE','openai')=='llama_cpp' %}checked{% endif %}></div>
+        <div class="box" id="box_llama">
+          <h4 style="margin:2px 0 8px">Пул локальных моделей (GGUF)</h4>
+          <div class="row">
+            <select id="pool_list" style="flex:1"></select>
+            <button type="button" id="pool_fill" onclick="prefillFromPool()">Вставить</button>
+          </div>
+          <label>repo_id (HF)</label><input id="pool_repo" placeholder="TheBloke/Mistral-7B-Instruct-v0.2-GGUF">
+          <label>filename</label><input id="pool_file" placeholder="mistral-7b-instruct-v0.2.Q4_K_M.gguf">
+          <div class="row">
+            <button type="button" id="pool_download" onclick="startDownload()">Скачать</button>
+            <span id="dl_status" class="btn-state"></span>
+          </div>
+          <hr>
+          <label>LLAMA_CPP_MODEL_PATH</label>
+          <div class="row">
+            <input id="ll_path" value="{{ env.get('LLAMA_CPP_MODEL_PATH','') }}" placeholder="/mnt/d/iioksana/models/.../*.gguf">
+            <button type="button" id="scan_btn" onclick="scanGGUF()">Scan</button>
+            <button type="button" id="apply_btn" onclick="applyModel()">Применить</button>
+          </div>
+          <select id="ll_list" style="width:100%; display:none; margin-top:8px"></select>
+          <div class="row" style="margin-top:8px">
+            <div style="flex:1"><label>N_CTX</label><input id="ll_ctx" value="{{ env.get('LLAMA_CPP_N_CTX','4096') }}" type="number" min="1024" max="32768"></div>
+            <div style="flex:1"><label>N_THREADS (0=auto)</label><input id="ll_thr" value="{{ env.get('LLAMA_CPP_N_THREADS','0') }}" type="number" min="0" max="128"></div>
+          </div>
+          <div class="row">
+            <div style="flex:1"><label>N_GPU_LAYERS</label><input id="ll_gpu" value="{{ env.get('LLAMA_CPP_N_GPU_LAYERS','0') }}" type="number" min="0" max="200"></div>
+            <div style="flex:1"><label>CHAT_FORMAT</label><input id="ll_fmt" value="{{ env.get('LLAMA_CPP_CHAT_FORMAT','auto') }}" placeholder="auto|llama-3|mistral-instruct|chatml"></div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button type="submit" id="llm_save_btn">Применить</button><span id="llm_save_state" class="btn-state"></span>
+          <span class="muted">Режим: <code>{{ env.get('LLM_MODE','openai') }}</code></span>
+        </div>
+      </form>
+    </div>
+
+    <!-- Управление -->
+    <div class="card">
+      
+<div class="card">
+  <h3>Autopilot</h3>
+  <form onsubmit="saveAP(); return false;">
+    <label class="check"><input type="checkbox" id="AUTOPILOT" {% if env.get('AUTOPILOT','0')=='1' %}checked{% endif %}> Включить (решает LLM)</label>
+    <button type="submit">Сохранить</button>
+  </form>
+</div>
+<script>
+function saveAP(){
+  const form = new FormData();
+  form.set('AUTOPILOT', document.getElementById('AUTOPILOT').checked ? '1' : '0');
+  fetch('/save', {method:'POST', body: form})
+    .then(r=>r.json()).then(j=>{
+      alert(j.ok ? 'Autopilot сохранён' : ('Ошибка: '+(j.err||'unknown')));
+      location.reload();
+    }).catch(()=>alert('Network error'));
+}
+</script>
+<h3>Управление</h3>
+      <div class="row">
+        <button class="secondary" id="bot_start" onclick="botStart()">Старт бота</button>
+        <button class="red" id="bot_stop" onclick="botStop()">Стоп бота</button>
+        <span id="bot_start_state" class="btn-state"></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="secondary" id="wr_start" onclick="wrkStart()">Старт воркера</button>
+        <button class="red" id="wr_stop" onclick="wrkStop()">Стоп воркера</button>
+        <span id="wr_start_state" class="btn-state"></span>
+      </div>
+      <div class="muted" style="margin-top:8px">Логи: <code>/mnt/d/iioksana/logs/</code></div>
+    </div>
+
+  </section>
+</div>
+
+<script>
+function btnBusy(el, text){ el.disabled = true; const s = document.getElementById(el.id + "_state"); if(s) s.textContent = text || "⏳"; }
+function btnOk(el, text){ el.disabled = false; const s = document.getElementById(el.id + "_state"); if(s) s.textContent = text || "✓"; }
+function btnErr(el, text){ el.disabled = false; const s = document.getElementById(el.id + "_state"); if(s) s.textContent = "❌ " + (text||""); }
+
+// Telegram
+function saveTelegram(){
+  const b=document.getElementById('save_tg'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('API_ID', document.getElementById('tg_api_id').value);
+  form.set('API_HASH', document.getElementById('tg_api_hash').value);
+  form.set('BOT_TOKEN', document.getElementById('tg_bot_token').value);
+  form.set('PHONE', document.getElementById('tg_phone').value);
+  form.set('SESSION_NAME', document.getElementById('tg_session_name').value || 'iioksana');
+  fetch('/save',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(_=>btnOk(b,"✓")).catch(e=>btnErr(b,e));
+}
+function _fallback(id1,id2){ const a=document.getElementById(id1).value; const b=document.getElementById(id2).value; return a||b; }
+function sendCode(){
+  const b=document.getElementById('ss_send'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('API_ID',  _fallback('ss_api_id','tg_api_id'));
+  form.set('API_HASH',_fallback('ss_api_hash','tg_api_hash'));
+  form.set('PHONE',   _fallback('ss_phone','tg_phone'));
+  fetch('/session/request',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{ j.ok||j.phone_code_hash ? btnOk(b,"код отправлен") : btnErr(b,j.err||'error'); })
+    .catch(e=>btnErr(b,e));
+}
+function confirmCode(){
+  const b=document.getElementById('ss_confirm'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('API_ID',  _fallback('ss_api_id','tg_api_id'));
+  form.set('API_HASH',_fallback('ss_api_hash','tg_api_hash'));
+  form.set('CODE', document.getElementById('ss_code').value);
+  form.set('PASSWORD', document.getElementById('ss_2fa').value);
+  fetch('/session/confirm',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{ if(j.ok){ btnOk(b,"готово"); alert("StringSession сохранён"); location.reload(); } else btnErr(b,j.err||'error'); })
+    .catch(e=>btnErr(b,e));
+}
+
+// Storage
+function saveStorage(){
+  const b=document.getElementById('save_store'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('DATABASE_URL', document.getElementById('db_url').value);
+  form.set('QDRANT_URL', document.getElementById('qdrant_url').value);
+  form.set('USE_RAG', document.getElementById('use_rag').checked ? '1':'0');
+  fetch('/save',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(_=>btnOk(b,"✓")).catch(e=>btnErr(b,e));
+}
+
+// Media
+function saveMedia(){
+  const b=document.getElementById('save_media'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('PHOTO_OCR', document.getElementById('PHOTO_OCR').checked ? '1':'0');
+  form.set('PHOTO_CAPTION', document.getElementById('PHOTO_CAPTION').checked ? '1':'0');
+  form.set('GIF_CAPTION', document.getElementById('GIF_CAPTION').checked ? '1':'0');
+  form.set('VIDEO_KEYFRAMES', document.getElementById('VIDEO_KEYFRAMES').value);
+  form.set('VIDEO_FRAMES', document.getElementById('VIDEO_FRAMES').value);
+  form.set('VIDEO_STT', document.getElementById('VIDEO_STT').checked ? '1':'0');
+  fetch('/save',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(_=>btnOk(b,"✓")).catch(e=>btnErr(b,e));
+}
+
+// LLM
+function currentLLM(){ const r=document.querySelector('input[name="LLM_MODE"]:checked'); return r?r.value:'openai'; }
+function refreshLLM(){
+  const m=currentLLM();
+  document.getElementById('box_openai').style.display=(m==='openai')?'block':'none';
+  document.getElementById('box_llama').style.display=(m==='llama_cpp')?'block':'none';
+}
+document.addEventListener('change',e=>{ if(e.target && e.target.name==='LLM_MODE') refreshLLM(); });
+
+function saveLLM(){
+  const b=document.getElementById('llm_save_btn'); btnBusy(b,"⏳");
+  const m=currentLLM(); const form=new URLSearchParams(); form.set('LLM_MODE',m);
+  if(m==='openai'){
+    form.set('OPENAI_API_KEY', document.getElementById('oa_key').value);
+    form.set('OPENAI_BASE_URL', document.getElementById('oa_base').value);
+    form.set('OPENAI_MODEL', document.getElementById('oa_model').value);
+  }else{
+    form.set('LLAMA_CPP_MODEL_PATH', document.getElementById('ll_path').value);
+    form.set('LLAMA_CPP_N_CTX', document.getElementById('ll_ctx').value);
+    form.set('LLAMA_CPP_N_THREADS', document.getElementById('ll_thr').value);
+    form.set('LLAMA_CPP_N_GPU_LAYERS', document.getElementById('ll_gpu').value);
+    form.set('LLAMA_CPP_CHAT_FORMAT', document.getElementById('ll_fmt').value);
+  }
+  fetch('/llm/save',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=> j.ok ? btnOk(b,"✓ применено") : btnErr(b,j.err||'error'))
+    .catch(e=>btnErr(b,e));
+}
+
+// пул моделей
+function loadPool(){
+  const sel=document.getElementById('pool_list'); if(!sel) return;
+  sel.innerHTML='<option>⏳ загрузка...</option>';
+  fetch('/llm/pool/list').then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{
+      sel.innerHTML=''; (j.items||[]).forEach((it,idx)=>{
+        const o=document.createElement('option'); o.value=idx;
+        o.textContent=it.name+' — '+it.repo_id+'/'+it.filename;
+        o.dataset.repo=it.repo_id; o.dataset.file=it.filename; sel.appendChild(o);
+      });
+    })
+    .catch(e=>{ sel.innerHTML='<option>ошибка: '+e+'</option>'; });
+}
+function prefillFromPool(){
+  const sel=document.getElementById('pool_list'); const opt=sel && sel.options[sel.selectedIndex];
+  if(!opt) return; document.getElementById('pool_repo').value=opt.dataset.repo||'';
+  document.getElementById('pool_file').value=opt.dataset.file||'';
+}
+let _dlTask=null,_dlTimer=null;
+function startDownload(){
+  const b=document.getElementById('pool_download'); btnBusy(b,"⏳");
+  const repo=document.getElementById('pool_repo').value.trim();
+  const file=document.getElementById('pool_file').value.trim();
+  if(!repo||!file){ btnErr(b,"укажи repo_id и filename"); return; }
+  const form=new URLSearchParams(); form.set('repo_id',repo); form.set('filename',file);
+  fetch('/llm/pool/download',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{
+      if(!j.ok){ btnErr(b,j.err||'error'); return; }
+      _dlTask=j.task_id; document.getElementById('dl_status').textContent='⏳ downloading...';
+      _dlTimer=setInterval(checkDownload,1500);
+    }).catch(e=>btnErr(b,e));
+}
+function checkDownload(){
+  fetch('/llm/pool/task?id='+encodeURIComponent(_dlTask))
+    .then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{
+      if(j.status==='done'){ document.getElementById('dl_status').textContent='✅ '+j.path; document.getElementById('ll_path').value=j.path; clearInterval(_dlTimer); btnOk(document.getElementById('pool_download'),'скачано'); }
+      else if(j.status==='error'){ document.getElementById('dl_status').textContent='❌ '+(j.err||''); clearInterval(_dlTimer); btnErr(document.getElementById('pool_download'),'ошибка'); }
+      else { document.getElementById('dl_status').textContent='⏳ '+j.status+'...'; }
+    })
+    .catch(e=>{ document.getElementById('dl_status').textContent='❌ '+e; clearInterval(_dlTimer); btnErr(document.getElementById('pool_download'),'ошибка'); });
+}
+function scanGGUF(){
+  const b=document.getElementById('scan_btn'); btnBusy(b,"⏳");
+  const sel=document.getElementById('ll_list'); sel.style.display='block'; sel.innerHTML='<option>⏳ scanning...</option>';
+  fetch('/llm/llama/scan').then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{ sel.innerHTML=''; (j.items||[]).forEach(p=>{ const o=document.createElement('option'); o.value=p;o.textContent=p; sel.appendChild(o); }); sel.onchange=()=>{document.getElementById('ll_path').value=sel.value}; btnOk(b,"✓"); })
+    .catch(e=>{ sel.innerHTML='<option>'+e+'</option>'; btnErr(b,e); });
+}
+function applyModel(){
+  const b=document.getElementById('apply_btn'); btnBusy(b,"⏳");
+  const form=new URLSearchParams();
+  form.set('model_path', document.getElementById('ll_path').value);
+  form.set('n_ctx', document.getElementById('ll_ctx').value);
+  form.set('n_threads', document.getElementById('ll_thr').value);
+  form.set('n_gpu_layers', document.getElementById('ll_gpu').value);
+  form.set('chat_format', document.getElementById('ll_fmt').value);
+  fetch('/llm/llama/apply',{method:'POST',body:form}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+    .then(j=>{ j.ok ? (btnOk(b,'✓ применено'), location.reload()) : btnErr(b,j.err||''); }).catch(e=>btnErr(b,e));
+}
+
+// Manage
+function botStart(){ const b=document.getElementById('bot_start'); btnBusy(b,"⏳"); fetch('/bot/start',{method:'POST'}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t))).then(j=>{ btnOk(b,"✓"); document.getElementById('bot_state').textContent='ON'; }).catch(e=>btnErr(b,e)); }
+function botStop(){ const b=document.getElementById('bot_stop'); btnBusy(b,"⏳"); fetch('/bot/stop',{method:'POST'}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t))).then(j=>{ btnOk(b,"✓"); document.getElementById('bot_state').textContent='OFF'; }).catch(e=>btnErr(b,e)); }
+function wrkStart(){ const b=document.getElementById('wr_start'); btnBusy(b,"⏳"); fetch('/worker/start',{method:'POST'}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t))).then(j=>{ btnOk(b,"✓"); document.getElementById('worker_state').textContent='ON'; }).catch(e=>btnErr(b,e)); }
+function wrkStop(){ const b=document.getElementById('wr_stop'); btnBusy(b,"⏳"); fetch('/worker/stop',{method:'POST'}).then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t))).then(j=>{ btnOk(b,"✓"); document.getElementById('worker_state').textContent='OFF'; }).catch(e=>btnErr(b,e)); }
+
+document.addEventListener('DOMContentLoaded', ()=>{ refreshLLM(); loadPool(); });
+</script>
+</body>
+</html>

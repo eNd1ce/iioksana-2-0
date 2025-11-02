@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Виртуалки/переменные окружения
+.venv/
+venv/
+.env
+.env.*
+
+# Редакторы/ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Логи/рантайм/временное
+logs/
+*.log
+*.pid
+run/
+sessions/
+session.session
+tmp/
+blobs/
+
+# Данные/модели/векторка
+models/
+qdrant/
+*.gguf
+
+# Бэкапы/временные файлы (у тебя их много)
+*.bak
+*.bak.*
+*.swp
+*.tmp
+
+# Node/сборки (на будущее)
+node_modules/
+dist/
+build/
+.cache/

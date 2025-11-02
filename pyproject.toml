@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iioksana"
+version = "0.1.0"
+description = "Telegram AI (Telethon) with multimodal pipelines, RAG/Qdrant, OCR/STT, all on drive D (WSL)"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "iioksana" }]
+
+# Основные зависимости рантайма
+dependencies = [
+  "telethon>=1.36.0",
+  "python-dotenv>=1.0.1",
+  "structlog>=24.1.0",
+
+  # DB & migrations
+  "asyncpg>=0.29.0",
+  "psycopg2-binary>=2.9.9",
+  "SQLAlchemy>=2.0.30",
+  "alembic>=1.13.2",
+
+  # Vector store
+  "qdrant-client>=1.9.1",
+
+  # STT
+  "faster-whisper>=1.0.0",
+  "openai-whisper>=20231117",
+  "webrtcvad>=2.0.10",
+
+  # Vision/OCR
+  "pillow>=10.4.0",
+  "pytesseract>=0.3.13",
+  "pymupdf>=1.24.9",
+  "pdf2image>=1.17.0",
+  "requests>=2.32.3",
+
+  # Embeddings / RAG
+  "sentence-transformers>=3.0.1",
+
+  # Workers
+  "rq>=1.16.2",
+  "redis>=5.0.8",
+
+  # Metrics
+  "prometheus-client>=0.20.0",
+
+  # Validation/Settings (если используешь pydantic в core/config.py)
+  "pydantic>=2.8.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "black>=24.8.0",
+  "isort>=5.13.2",
+  "mypy>=1.11.1",
+  "pytest>=8.3.2",
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+strict = false
+
+[tool.setuptools]
+# пакеты ищем по src-стилю проекта (у нас корень)
+packages = { find = { where = ["."] } }

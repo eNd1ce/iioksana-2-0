@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  qdrant:
+    # можно оставить готовый образ; свой Dockerfile см. ниже (опц.)
+    image: qdrant/qdrant:latest
+    container_name: iioksana-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - /mnt/d/iioksana/qdrant:/qdrant/storage
+
+  bot:
+    build:
+      context: /mnt/d/iioksana
+      dockerfile: docker/bot.Dockerfile
+    container_name: iioksana-bot
+    restart: unless-stopped
+    env_file:
+      - /mnt/d/iioksana/.env
+    environment:
+      # гарантируем кэши/модели на диске D
+      PIP_CACHE_DIR: /mnt/d/iioksana/.cache/pip
+      HF_HOME: /mnt/d/iioksana/.cache/hf
+      TRANSFORMERS_CACHE: /mnt/d/iioksana/.cache/hf
+      SENTENCE_TRANSFORMERS_HOME: /mnt/d/iioksana/.cache/sentencetransformers
+      # пути ffmpeg на всякий случай
+      FFMPEG_BIN: /usr/bin/ffmpeg
+      FFPROBE_BIN: /usr/bin/ffprobe
+    volumes:
+      # примонтируем весь проект тем же путём, что на хосте — код и данные общие
+      - /mnt/d/iioksana:/mnt/d/iioksana
+    working_dir: /mnt/d/iioksana
+    depends_on:
+      - qdrant
+    command: ["python","-m","apps.bot.bot_main"]
+
+  worker:
+    build:
+      context: /mnt/d/iioksana
+      dockerfile: docker/worker.Dockerfile
+    container_name: iioksana-worker
+    restart: unless-stopped
+    env_file:
+      - /mnt/d/iioksana/.env
+    environment:
+      PIP_CACHE_DIR: /mnt/d/iioksana/.cache/pip
+      HF_HOME: /mnt/d/iioksana/.cache/hf
+      TRANSFORMERS_CACHE: /mnt/d/iioksana/.cache/hf
+      SENTENCE_TRANSFORMERS_HOME: /mnt/d/iioksana/.cache/sentencetransformers
+      FFMPEG_BIN: /usr/bin/ffmpeg
+      FFPROBE_BIN: /usr/bin/ffprobe
+    volumes:
+      - /mnt/d/iioksana:/mnt/d/iioksana
+    working_dir: /mnt/d/iioksana
+    depends_on:
+      - qdrant
+    command: ["python","-m","apps.workers.queue_worker"]
+
+  # --- (опционально) PostgreSQL, если хочешь в Docker, а не нативно ---
+  # postgres:
+  #   image: postgres:16
+  #   container_name: iioksana-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_DB: iioksana
+  #     POSTGRES_USER: iioksana
+  #     POSTGRES_PASSWORD: iioksana
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - /mnt/d/iioksana/pgdata:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+networks:
+  default:
+    name: iioksana-net
